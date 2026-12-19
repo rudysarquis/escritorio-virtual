@@ -9435,6 +9435,12 @@ def _claude_code_valid_session_id(session_id):
     return text if re.fullmatch(r"[A-Za-z0-9_.:-]{8,128}", text) else ""
 
 
+def _claude_code_is_chat_row(row):
+    """A message of the conversation. Transcripts also hold undated copies of what was sent to the model
+    ("api-request-blob"), context Claude Code adds by itself (isMeta) and its summaries of a long chat."""
+    return row.get("type") in (None, "user", "assistant") and not row.get("isMeta") and not row.get("isCompactSummary")
+
+
 def _claude_code_text_from_content(content):
     if isinstance(content, str):
         return content
@@ -9525,6 +9531,8 @@ def _claude_code_session_records(limit=80, workspace=""):
                         updated_at = row.get("timestamp")
                     if row.get("type") == "last-prompt" and row.get("lastPrompt"):
                         title = str(row.get("lastPrompt") or "").replace("\n", " ").strip()[:120]
+                    if not _claude_code_is_chat_row(row):
+                        continue
                     message = row.get("message") if isinstance(row.get("message"), dict) else {}
                     role = message.get("role") or row.get("type")
                     text = _claude_code_text_from_content(message.get("content") if message else row.get("content")).strip()
@@ -10200,6 +10208,8 @@ def _claude_code_jsonl_to_chat_messages(path, agent_ref):
                 except json.JSONDecodeError:
                     continue
                 if not isinstance(row, dict):
+                    continue
+                if not _claude_code_is_chat_row(row):
                     continue
                 msg = row.get("message") if isinstance(row.get("message"), dict) else {}
                 role = str(msg.get("role") or row.get("type") or "")

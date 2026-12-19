@@ -90,3 +90,18 @@ def test_an_old_chat_shows_claudes_own_transcript(office):
     with mock.patch.object(server, "_provider_run_for_agent", lambda *_a: None):
         assert [m["text"] for m in server._load_claude_code_session_history("one", ONE)] == ["hello one"]
         assert server._load_claude_code_session_history("one", TWO) == []
+
+
+def test_only_the_conversation_is_shown(office):
+    def row(kind, role, text, **more):
+        return json.dumps({"type": kind, "sessionId": ONE, "message": {"role": role, "content": text}, **more}) + "\n"
+    with open(office["one"], "a") as handle:
+        handle.write(row("api-request-blob", "user", "<system-reminder>hidden</system-reminder> hello one", hash="x"))
+        handle.write(row("user", "user", "added context", isMeta=True, timestamp="2026-12-01T10:00:01Z"))
+        handle.write(row("user", "user", "summary of before", isCompactSummary=True, timestamp="2026-12-01T10:00:02Z"))
+        handle.write(row("assistant", "assistant", "hi", timestamp="2026-12-01T10:00:03Z"))
+        handle.write(row("api-request-blob", "user", "a later copy", hash="y"))
+    shown = server._claude_code_jsonl_to_chat_messages(str(office["one"]), {"name": "one"})
+    assert [(m["text"], m["ts"]) for m in shown] == [("hello one", "2026-12-01T10:00:00Z"), ("hi", "2026-12-01T10:00:03Z")]
+    listed_row = server._claude_code_session_records(workspace=server._claude_code_agent_workspace("one"))[0]
+    assert listed_row["title"] == "hello one" and listed_row["preview"] == "hi"
