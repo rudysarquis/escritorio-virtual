@@ -241,7 +241,12 @@ const nap = (R, ms) => new Promise(resolve => { const t = setTimeout(resolve, ms
  * or listens at a time), count. o: how it opens — { geo, mode, min, side, dock, draft } when it comes back with the page.
  */
 // (the page's own dialogs when it has them: the office's VOUI.prompt / VOUI.confirm through vo-mount; else the browser's)
-const askText = (title, value = '') => (app?.ask ? app.ask({ title, value }) : Promise.resolve(prompt(title, value)));
+/** The id in what was pasted: the id alone, a resume command, or the office's own `claude-code:<agent>:<id>`. */
+export function nativeIdOf(raw) {
+  const t = String(raw ?? '').trim().replace(/^["'`]+|["'`]+$/g, ''), cmd = /(?:--resume|\bresume|--session)[=\s]+["']?([^\s"']+)/.exec(t);
+  return (cmd ? cmd[1] : t).replace(/^claude-code:[^:]+:/, '').slice(0, 300);
+}
+const askText = (title, value = '', more = {}) => (app?.ask ? app.ask({ title, value, ...more }) : Promise.resolve(prompt(title, value)));
 const sure = (title, body = '') => (app?.sure ? app.sure({ title, body, okLabel: 'Delete', danger: true }) : Promise.resolve(confirm(body ? `${title} ${body}` : title)));
 /** The steps that start a helper of the chat (OpenClaw sessions_spawn / subagents, Hermes delegate_task), by name. */
 const HELPER_STEP = /(^|[:._/])(sessions_spawn|subagents?|delegate_task|spawn_agent)$/i;
@@ -595,6 +600,7 @@ export function create(a, mgr, o = {}) {
         <button type="button" class="btn cw-new" title="New chat (Ctrl+Shift+O)">✎ New chat</button>
         <nav class="cw-navs" aria-label="Tools">
           <button type="button" class="cw-nav" data-view="search" title="Search this agent's chats (Ctrl+K)"><span class="cw-nav-ic" aria-hidden="true">🔍</span><span>Search</span></button>
+          <button type="button" class="cw-nav" data-byid="1" title="Open a chat by its ID"><span class="cw-nav-ic" aria-hidden="true">🔗</span><span>Open by ID</span></button>
           <button type="button" class="cw-nav" data-view="projects" title="Workspace projects and office folders"><span class="cw-nav-ic" aria-hidden="true">🗂</span><span>Projects</span></button>
           <button type="button" class="cw-nav" data-view="library" title="The files and pictures you've sent"><span class="cw-nav-ic" aria-hidden="true">📚</span><span>Library</span></button>
           <button type="button" class="cw-nav hidden" data-view="notify" title="What this agent asked, told you or answered"><span class="cw-nav-ic" aria-hidden="true">🔔</span><span>Notifications</span><span class="cw-nav-n hidden"></span></button>
@@ -792,6 +798,7 @@ export function create(a, mgr, o = {}) {
     $('.cw-list').addEventListener('auxclick', e => { if (e.button === 1 && e.target.closest('[data-open]')) { e.preventDefault(); onListClick(e); } });
     $('.cw-navs').addEventListener('click', e => {
       const b = e.target.closest('.cw-nav');
+      if (b?.dataset.byid) { openById(); return; }
       if (!b) return;
       // (its PC: in the side panel beside the chat — a Sidebar over the chat steps aside for it)
       if (b.dataset.pc) { if (W.dock.isOpen() && W.dock.tab() === 'pc') W.dock.toggle(false); else { W.dock.openPc(); if (!W.wide) toggleSide(false); } return; }
@@ -1184,6 +1191,26 @@ export function create(a, mgr, o = {}) {
     await pick(W.agentId, sid);
     if (msg && W) { const el = W.el.querySelector(`.cw-msg[data-id="${msg}"]`); if (el) { W.stick = false; el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }
   }
+  /** Opens a chat by the provider's own id (also pasted as `claude --resume <id>`); another agent's chat opens there. */
+  async function openById() {
+    const raw = await askText('Open a chat by its ID', '', { label: 'Chat ID', okLabel: 'Open' });
+    const key = nativeIdOf(raw);
+    if (!key || !W) return;
+    const tok = W.token;
+    let agent = W.agentId;
+    try {
+      let r = await post('/api/chat-sessions/open', { agent, key });
+      if (r.elsewhere) {
+        if (!(await confirmSession(`This chat belongs to ${r.elsewhere.name}.`, 'Open it there?', 'Open'))) return;
+        agent = r.elsewhere.agentId;
+        r = await post('/api/chat-sessions/open', { agent, key });
+      }
+      if (!W || tok !== W.token) return;
+      if (!r.session) throw new Error('This exact chat could not be found.');
+      if (!W.wide) toggleSide(false);
+      await pick(agent, r.session.id);
+    } catch (e) { app.toast?.(e.message, 'bad'); }
+  }
   async function refreshList() {
     if (!W) return;
     const tok = W.token;
@@ -1419,8 +1446,8 @@ export function create(a, mgr, o = {}) {
     const caps = W.can?.caps || {}, provider = s.key && s.key !== '@new';
     const oc = W.can?.kind === 'openclaw' && provider;
     const manage = oc && W.ocAccess?.manage;
-    const own = (view() || oc) && provider ? [
-      ...(caps.branch && (!oc || manage) ? [{ label: oc ? 'Fork with history' : 'Branch', sub: 'The whole chat, in a new one', run: () => branchChat(s) }] : []),
+    const own = provider ? [
+      ...((view() || oc) && caps.branch && (!oc || manage) ? [{ label: oc ? 'Fork with history' : 'Branch', sub: 'The whole chat, in a new one', run: () => branchChat(s) }] : []),
       ...(caps.branch && manage ? [{ label: 'New nested chat', sub: 'A blank child, without history', run: () => branchChat(s, true) }] : []),
       { label: 'Copy ID', sub: 'The provider’s own id for this chat', run: () => copyText(s.key).then(ok => ok && app.toast?.('Copied')) },
     ] : [];

@@ -70,3 +70,23 @@ def test_a_desk_stuck_on_another_projects_session_lets_it_go(office):
             mock.patch.object(server, "handle_chat_session_switch", lambda *_a: ({"ok": True, "messages": []}, 200)), \
             mock.patch.object(server, "_save_provider_active_session", lambda _k, _p, sid, **_o: {"sessionId": sid}):
         assert server._sync_provider_active_session(agent, force=True)["sessionId"] == ONE
+
+
+def test_find_by_id_and_whose_it_is(office):
+    ref = {"providerKind": "claude-code", "profile": "one", "agentId": "claude-code-one"}
+    desks = [{"id": "claude-code-two", "providerKind": "claude-code", "providerAgentId": "two"}]
+    with mock.patch.object(server, "_chat_sessions_agent", lambda _agent: ref), \
+            mock.patch.object(server, "_legacy_claude_desk", lambda _desk: True), \
+            mock.patch.object(server, "get_roster", lambda: desks):
+        assert server.find_chat_session("claude-code-one", ONE)["session"]["title"] == "hello one"
+        other = server.find_chat_session("claude-code-one", TWO)
+        assert other["session"] is None and other["officeId"] == "claude-code-two"
+        assert server.find_chat_session("claude-code-one", "no-such-chat") == {"session": None}
+        desks.clear()
+        assert "officeId" not in server.find_chat_session("claude-code-one", TWO)
+
+
+def test_an_old_chat_shows_claudes_own_transcript(office):
+    with mock.patch.object(server, "_provider_run_for_agent", lambda *_a: None):
+        assert [m["text"] for m in server._load_claude_code_session_history("one", ONE)] == ["hello one"]
+        assert server._load_claude_code_session_history("one", TWO) == []

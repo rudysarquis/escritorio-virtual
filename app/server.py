@@ -5902,8 +5902,27 @@ def _load_claude_code_session_history(profile="main", session_id=""):
         return _load_claude_code_history(profile)
     state = _load_claude_code_state(profile)
     if str(state.get("sessionId") or "") == requested:
-        return _chat_session_messages_with_id(state.get("messages"), requested)
-    return _load_chat_session_mirror("claude-code", profile, requested)
+        saved, saved_path = _chat_session_messages_with_id(state.get("messages"), requested), _claude_code_history_path(profile)
+    else:
+        saved, saved_path = _load_chat_session_mirror("claude-code", profile, requested), _chat_session_mirror_path("claude-code", profile, requested)
+    return _claude_code_newest_messages(profile, requested, saved, saved_path)
+
+
+def _claude_code_newest_messages(profile, session_id, saved, saved_path):
+    """The office's copy of a chat, or Claude Code's own transcript when the office has none or the chat went on
+    elsewhere (a terminal, VS Code) since. The office's copy stays while it runs: it also has the live steps."""
+    if _provider_run_for_agent("claude-code", profile):
+        return saved
+    path = _claude_code_find_session_file(session_id, _claude_code_agent_workspace(profile))
+    if not path:
+        return saved
+    try:
+        if saved and os.path.getmtime(path) <= os.path.getmtime(saved_path) + 2:
+            return saved
+    except OSError:
+        pass
+    native = _claude_code_jsonl_to_chat_messages(path, {"agentId": profile, "profile": profile, "name": profile, "providerKind": "claude-code"})
+    return _chat_session_messages_with_id(native, session_id) if len(native) > len(saved) else saved
 
 
 def _load_claude_code_state(profile="main"):
@@ -6011,7 +6030,7 @@ def _activate_claude_code_session(profile="main", session_id="", messages=None):
             _save_chat_session_mirror("claude-code", profile, current_session_id, current_messages)
         next_messages = messages
         if not isinstance(next_messages, list):
-            next_messages = _load_chat_session_mirror("claude-code", profile, session_id) if session_id else []
+            next_messages = _load_claude_code_session_history(profile, session_id) if session_id and not session_id.startswith("@") else []
         state["sessionId"] = session_id
         state["messages"] = next_messages
         state["runId"] = ""
@@ -9533,10 +9552,42 @@ def _claude_code_find_session_file(session_id, workspace=""):
     wanted = _claude_code_valid_session_id(session_id)
     if not wanted:
         return ""
+    # (nearly always the file's own name: no need to read every transcript)
+    for path in glob.glob(os.path.join(_claude_code_projects_dir(), "*", glob.escape(wanted) + ".jsonl")):
+        started_in = _claude_code_session_cwd(path)
+        if not workspace or (started_in and os.path.realpath(started_in) == workspace):
+            return path
     for row in _claude_code_session_records(limit=500, workspace=workspace):
         if str(row.get("id") or "") == wanted:
             return str(row.get("path") or "")
     return ""
+
+
+def find_chat_session(agent_id, session_id, manage=False):
+    """One chat of an agent by its exact id, also beyond the recent list: {"session": row or None}. A Claude Code chat
+    of another project says which desk ("officeId") or folder it belongs to; it is never opened in the wrong one."""
+    wanted = str(session_id or "").strip()
+    agent_ref = _chat_sessions_agent(agent_id)
+    if not wanted or not agent_ref:
+        return {"session": None}
+    if agent_ref["providerKind"] in ("claude-code", "claudecode", "claude"):
+        workspace = _claude_code_agent_workspace(agent_ref["profile"])
+        path = _claude_code_find_session_file(wanted, workspace)
+        if path:
+            row = next((r for r in _claude_code_session_records(limit=100000, workspace=workspace) if r["path"] == path), None)
+            return {"session": {**row, "id": wanted} if row else None}
+        other = _claude_code_find_session_file(wanted)
+        folder = _claude_code_session_cwd(other) if other else ""
+        if not folder:
+            return {"session": None}
+        for desk in get_roster():
+            profile = str(desk.get("providerAgentId") or desk.get("profile") or "")
+            if _legacy_claude_desk(desk) and profile != "main" and _claude_code_agent_workspace(profile) == os.path.realpath(folder):
+                return {"session": None, "officeId": desk.get("id") or desk.get("statusKey"), "folder": folder}
+        return {"session": None, "folder": folder}
+    payload, status = handle_chat_sessions_list(agent_id, limit=500, manage=manage)
+    rows = payload.get("sessions") if status == 200 and isinstance(payload.get("sessions"), list) else []
+    return {"session": next((r for r in rows if isinstance(r, dict) and wanted == str(r.get("id") or "")), None)}
 
 
 def _chat_sessions_list_claude_code(agent_ref, limit=40):

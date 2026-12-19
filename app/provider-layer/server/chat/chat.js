@@ -190,7 +190,8 @@ export class Chat {
     if (c.kind !== 'openclaw' || !this.ocAccess(P, c).manage) {
       const own = this.sessions.byKey(P.account.id, a.id, key);
       if (own) return { session: own };
-      throw new ChatError(404, 'not_found', 'No such chat');
+      if (c.kind === 'openclaw' || this.connections.level(P, c) !== 'manage') throw new ChatError(404, 'not_found', 'No such chat');
+      return this.openNative(P, a, c, key);
     }
     const r = await this.call(c, 'sessions', { agentKey: a.nativeId || a.key, sessionKey: key });
     const row = r?.sessions?.find(x => x.key === key);
@@ -198,6 +199,16 @@ export class Chat {
     const opened = this.ocMirror(P, a, row, { open: true });
     if (!opened) throw new ChatError(409, 'archived', 'Restore this chat in Agent Providers → Sessions before opening it.');
     return { session: opened };
+  }
+  // A chat named by its provider's own id, also one older than the list shows. Resolves { session }, or { elsewhere:
+  // { agentId, name } } when it is another agent's here.
+  async openNative(P, a, c, key) {
+    const r = await this.call(c, 'sessions', { agentKey: a.nativeId || a.key, sessionKey: key, limit: 200 });
+    const row = r?.sessions?.find(x => x && x.key === key);
+    if (row) return { session: this.sessions.byKey(P.account.id, a.id, key) || this.sessions.adopt(P.account.id, a.id, key, String(row.title || 'Chat').slice(0, 60), Number(row.updatedAt) || this.now()) };
+    const to = r?.elsewhere, other = to?.agentKey && this.agents.list().find(x => x.connectionId === c.id && x.nativeId === to.agentKey);
+    if (other) return { elsewhere: { agentId: other.id, name: other.name } };
+    throw new ChatError(404, 'not_found', to?.folder ? `This chat is from ${to.folder}, which has no agent in the office.` : 'No chat with this ID was found for this agent.');
   }
   // Settings and the drawer use the same account/agent mirror; never invalidate by raw key alone.
   menuSessionChange(P, id, method, params, result) {
@@ -250,6 +261,7 @@ export class Chat {
       // (a provider whose own titles are the record — Hermes, which names its sessions and renames them as they go —: its
       // title; else only a chat still unnamed here takes it)
       else if (title !== 'Chat' && title !== s.label && (DEFAULT_LABEL.test(s.label) || m.capabilities?.titles)) this.sessions.rename(P.account.id, s.id, title);
+      if (s && c.kind === 'office') this.sessions.wentOn(s.id, Number(x.updatedAt));
     }
   }
   /**

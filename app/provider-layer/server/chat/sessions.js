@@ -19,6 +19,7 @@ export class Sessions {
       talkOld: this.db.prepare("UPDATE chat_sessions SET deleted = ? WHERE world_id = ? AND kind = 'talk' AND deleted IS NULL AND updated < ?"),
       key: this.db.prepare('UPDATE chat_sessions SET native_key = ?, updated = ? WHERE world_id = ? AND id = ?'),
       label: this.db.prepare('UPDATE chat_sessions SET label = ?, updated = ? WHERE world_id = ? AND id = ?'),
+      wentOn: this.db.prepare('UPDATE chat_sessions SET updated = ? WHERE world_id = ? AND id = ? AND updated < ?'),
       touch: this.db.prepare('UPDATE chat_sessions SET updated = ? WHERE world_id = ? AND id = ?'),
       del: this.db.prepare('UPDATE chat_sessions SET deleted = ?, updated = ? WHERE world_id = ? AND id = ?'),
       ofAgent: this.db.prepare('SELECT id, account_id FROM chat_sessions WHERE world_id = ? AND agent_id = ? AND deleted IS NULL'),
@@ -90,6 +91,8 @@ export class Sessions {
     }
     return s;
   }
+  /** The provider has newer messages in it (written in a terminal, VS Code…): it moves up the list, never down. */
+  wentOn(id, at) { if (Number.isFinite(at) && at > 0) this.q.wentOn.run(at, this.w, Number(id), at); }
   touch(id) { this.q.touch.run(this.now(), this.w, Number(id)); }
   rename(accountId, id, label) {
     const s = this.get(accountId, id); if (!s) return null;

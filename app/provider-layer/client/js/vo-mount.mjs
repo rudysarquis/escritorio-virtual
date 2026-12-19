@@ -412,7 +412,7 @@ export async function mount({ page = 'office' } = {}) {
       // the shared limit of four chat windows: the office's own count too
       otherWindows: () => { try { return (window.VirtualOfficeChat?.windows?.() || []).length; } catch { return 0; } },
       // the office's own dialogs for the copied windows' names and deletes (never the browser's prompt/confirm)
-      ask: ({ title, value = '' }) => (window.VOUI?.prompt ? window.VOUI.prompt({ title, value, label: 'Name', okLabel: 'Save' }) : Promise.resolve(window.prompt(title, value))),
+      ask: ({ title, value = '', label = 'Name', okLabel = 'Save' }) => (window.VOUI?.prompt ? window.VOUI.prompt({ title, value, label, okLabel }) : Promise.resolve(window.prompt(title, value))),
       sure: ({ title, body = '', okLabel = 'OK', danger = false }) => (window.VOUI?.confirm ? window.VOUI.confirm({ title, body, okLabel, danger }) : Promise.resolve(window.confirm(`${title} ${body}`))),
       // (unify) last used, the office hooks
       used: (id, session) => opened(id, session),

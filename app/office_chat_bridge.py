@@ -879,10 +879,12 @@ class Bridge:
         return out
 
     # chats
-    def sessions(self, ref, manage):
+    def sessions(self, ref, manage, session=""):
+        """The agent's chats; with ``session``, only the one with that exact id (or whose it is)."""
         if not ref["caps"].get("sessions"):
             return {"ok": True, "sessions": [], "supported": False}
-        payload, status = self.ops.sessions(ref, 100, manage)
+        found = self.ops.find_session(ref, session, manage) if session else {}
+        payload, status = ({"sessions": [found.get("session")]}, 200) if session else self.ops.sessions(ref, 100, manage)
         if status >= 400 or not payload.get("ok", True):
             raise BridgeError(status if status >= 400 else 502, "sessions_failed",
                               str(payload.get("error") or "The agent's chats could not be read"))
@@ -898,7 +900,10 @@ class Bridge:
                                        or row.get("mtime") or row.get("createdAt")),
                 "active": bool(row.get("active")),
             })
-        return {"ok": True, "sessions": rows, "activeKey": payload.get("activeSessionId") or None}
+        out = {"ok": True, "sessions": rows, "activeKey": payload.get("activeSessionId") or None}
+        if found.get("folder"):
+            out["elsewhere"] = {"officeId": found.get("officeId") or None, "folder": found["folder"]}
+        return out
 
     def history(self, ref, session, query=None):
         running = self.running_for(ref["officeId"], session)
@@ -948,7 +953,7 @@ class Bridge:
             ref = self.agent(query.get("agent"))
             return {"ok": True, **self.ops.models(ref)}
         if method == "GET" and route == "sessions":
-            return self.sessions(self.agent(query.get("agent")), manage)
+            return self.sessions(self.agent(query.get("agent")), manage, str(query.get("session") or "")[:300])
         if method == "GET" and route == "history":
             return self.history(self.agent(query.get("agent")), str(query.get("session") or ""), query)
         if method == "GET" and route == "runs":
@@ -1337,6 +1342,9 @@ class ServerOps:
 
     def sessions(self, ref, limit, manage):
         return self._f("handle_chat_sessions_list")(ref["id"], limit=limit, manage=manage)
+
+    def find_session(self, ref, session, manage):
+        return self._f("find_chat_session")(ref["id"], session, manage=manage)
 
     def create_session(self, ref):
         return self._f("handle_chat_session_create")(ref["id"], {"agentId": ref["id"]})

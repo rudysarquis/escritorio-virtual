@@ -566,8 +566,13 @@ export class CodexChat {
   }
   /** The agent's threads, newest first — every client's (its terminal app's, its desktop app's, this office's), not its
    *  helpers' or reviews'. */
-  async sessions({ agentKey, limit = 100 }) {
+  async sessions({ agentKey, limit = 100, sessionKey }) {
     const where = await this.agentOf(String(agentKey || ''));
+    if (sessionKey) {   // (one thread by its id, also beyond the list: only this agent's own project's)
+      const one = await this.link.request('thread/read', { threadId: String(sessionKey), includeTurns: false }).catch(() => null);
+      const t = one && one.thread;
+      return { sessions: t && t.id === sessionKey && isConversation(t) && (t.projectId || null) === (where.projectId || null) ? [sessionOf(t)] : [] };
+    }
     const r = await this.link.request('thread/list', { projectId: where.projectId || null, archived: false, limit: Math.min(200, Math.max(1, limit)), sortKey: 'recency_at', sortDirection: 'desc' });
     const rows = (r && Array.isArray(r.data) ? r.data : []).filter(isConversation);
     for (const t of rows) if (!this.threadInfo.has(t.id)) this.threadInfo.set(t.id, { projectId: t.projectId ?? null, cwd: str(t.cwd) || null, model: str(t.model) || null, effort: str(t.reasoningEffort) || null });

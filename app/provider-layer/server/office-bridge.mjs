@@ -122,8 +122,8 @@ export class OfficeBridge {
       case 'agents': return { agents: this.agentsOf(await this.request('GET', '/agents')) };
       case 'models': return this.request('GET', '/models', { query: { agent } });
       case 'sessions': {
-        const r = await this.request('GET', '/sessions', { query: { agent } });
-        return { sessions: (Array.isArray(r.sessions) ? r.sessions : []).filter(s => s && typeof s.key === 'string' && s.key)
+        const r = await this.request('GET', '/sessions', { query: { agent, ...(p.sessionKey ? { session: p.sessionKey } : {}) } });
+        return { ...(r.elsewhere ? { elsewhere: { agentKey: str(r.elsewhere.officeId, 120) || null, folder: str(r.elsewhere.folder, 300) } } : {}), sessions: (Array.isArray(r.sessions) ? r.sessions : []).filter(s => s && typeof s.key === 'string' && s.key)
           .map(s => ({ key: str(s.key, 300), title: str(s.title, 120), updatedAt: Number(s.updatedAt) || undefined })) };
       }
       case 'history': {
