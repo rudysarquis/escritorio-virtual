@@ -1,84 +1,44 @@
 // Office score: one transport per audible tab, driven by the office wall clock.
-// Soundtrack v2 (2026-12-07): piano with soft 16-bit/8-bit retro sounds, three seamless loops per clock phase
-// (office-score/provenance.json). A track plays `plays` times round before the next; `focus: false` = no quiet
+// Soundtrack: lo-fi, three seamless loops per clock phase, one of them with rain (tools/office-score/lofi.py;
+// office-score/provenance.json). A track plays `plays` times round before the next; `focus: false` = no quiet
 // arrangement of its own (the Sound settings' levels make it quieter).
 (() => {
 'use strict';
 const catalog=[
   {
-    "title": "Pixel Sunrise",
-    "id": "pixel-sunrise",
-    "phase": "dawn",
-    "bpm": 58,
-    "bars": 17,
-    "seconds": 70.33,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Kettle Steam",
-    "id": "kettle-steam",
-    "phase": "dawn",
-    "bpm": 62,
-    "bars": 20,
-    "seconds": 77.45,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Save Point",
-    "id": "save-point",
+    "title": "First Drops",
+    "id": "first-drops",
     "phase": "dawn",
     "bpm": 64,
     "bars": 16,
-    "seconds": 59.99,
+    "seconds": 60.0,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Coffee Quest",
-    "id": "coffee-quest",
-    "phase": "morning",
-    "bpm": 74,
-    "bars": 24,
-    "seconds": 77.82,
+    "title": "Fogged Glass",
+    "id": "fogged-glass",
+    "phase": "dawn",
+    "bpm": 66,
+    "bars": 20,
+    "seconds": 72.73,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Inbox Meadow",
-    "id": "inbox-meadow",
-    "phase": "morning",
+    "title": "Umbrella Stand",
+    "id": "umbrella-stand",
+    "phase": "dawn",
     "bpm": 68,
-    "bars": 24,
-    "seconds": 84.71,
+    "bars": 20,
+    "seconds": 70.59,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Little Victories",
-    "id": "little-victories",
+    "title": "Warm Mug",
+    "id": "warm-mug",
     "phase": "morning",
-    "bpm": 78,
-    "bars": 24,
-    "seconds": 73.84,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Lunch at the Inn",
-    "id": "lunch-at-the-inn",
-    "phase": "midday",
-    "bpm": 72,
-    "bars": 24,
-    "seconds": 79.99,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Sunlit Sprites",
-    "id": "sunlit-sprites",
-    "phase": "midday",
     "bpm": 76,
     "bars": 24,
     "seconds": 75.79,
@@ -86,102 +46,142 @@ const catalog=[
     "focus": false
   },
   {
-    "title": "Courtyard Fountain",
-    "id": "courtyard-fountain",
-    "phase": "midday",
-    "bpm": 66,
+    "title": "Puddle Steps",
+    "id": "puddle-steps",
+    "phase": "morning",
+    "bpm": 80,
     "bars": 24,
-    "seconds": 87.26,
+    "seconds": 72.0,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Deep Work Dungeon",
-    "id": "deep-work-dungeon",
-    "phase": "afternoon",
-    "bpm": 64,
-    "bars": 22,
-    "seconds": 82.25,
+    "title": "Bus Window",
+    "id": "bus-window",
+    "phase": "morning",
+    "bpm": 74,
+    "bars": 24,
+    "seconds": 77.84,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Paper Planes",
-    "id": "paper-planes",
+    "title": "Lunch Under the Awning",
+    "id": "lunch-under-awning",
+    "phase": "midday",
+    "bpm": 82,
+    "bars": 24,
+    "seconds": 70.24,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Soft Static",
+    "id": "soft-static",
+    "phase": "midday",
+    "bpm": 78,
+    "bars": 24,
+    "seconds": 73.85,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Grey Noon",
+    "id": "grey-noon",
+    "phase": "midday",
+    "bpm": 74,
+    "bars": 24,
+    "seconds": 77.84,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Deep Focus",
+    "id": "deep-focus",
     "phase": "afternoon",
     "bpm": 72,
-    "bars": 18,
-    "seconds": 60.0,
+    "bars": 24,
+    "seconds": 80.0,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Slow Afternoon",
-    "id": "slow-afternoon",
+    "title": "Paper and Rain",
+    "id": "paper-and-rain",
     "phase": "afternoon",
-    "bpm": 62,
-    "bars": 18,
-    "seconds": 70.17,
+    "bpm": 76,
+    "bars": 24,
+    "seconds": 75.79,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Lantern Hour",
-    "id": "lantern-hour",
+    "title": "Slow Commit",
+    "id": "slow-commit",
+    "phase": "afternoon",
+    "bpm": 70,
+    "bars": 20,
+    "seconds": 68.57,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Neon Puddles",
+    "id": "neon-puddles",
+    "phase": "evening",
+    "bpm": 78,
+    "bars": 24,
+    "seconds": 73.85,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Last Train",
+    "id": "last-train",
+    "phase": "evening",
+    "bpm": 74,
+    "bars": 24,
+    "seconds": 77.84,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Lamp and Vinyl",
+    "id": "lamp-and-vinyl",
     "phase": "evening",
     "bpm": 70,
-    "bars": 24,
-    "seconds": 82.29,
+    "bars": 20,
+    "seconds": 68.57,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Harbor Lights",
-    "id": "harbor-lights",
-    "phase": "evening",
+    "title": "Midnight Drizzle",
+    "id": "midnight-drizzle",
+    "phase": "night",
     "bpm": 66,
+    "bars": 20,
+    "seconds": 72.73,
+    "plays": 2,
+    "focus": false
+  },
+  {
+    "title": "Roof Tiles",
+    "id": "roof-tiles",
+    "phase": "night",
+    "bpm": 62,
     "bars": 16,
-    "seconds": 58.18,
+    "seconds": 61.94,
     "plays": 2,
     "focus": false
   },
   {
-    "title": "Hearth and Pixels",
-    "id": "hearth-and-pixels",
-    "phase": "evening",
-    "bpm": 60,
-    "bars": 20,
-    "seconds": 79.99,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Quiet Keys",
-    "id": "quiet-keys",
+    "title": "Sleeping City",
+    "id": "sleeping-city",
     "phase": "night",
     "bpm": 60,
-    "bars": 20,
-    "seconds": 79.99,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Starfield Lullaby",
-    "id": "starfield-lullaby",
-    "phase": "night",
-    "bpm": 54,
-    "bars": 18,
-    "seconds": 77.98,
-    "plays": 2,
-    "focus": false
-  },
-  {
-    "title": "Moonlit Terminal",
-    "id": "moonlit-terminal",
-    "phase": "night",
-    "bpm": 58,
-    "bars": 17,
-    "seconds": 70.33,
+    "bars": 16,
+    "seconds": 64.0,
     "plays": 2,
     "focus": false
   }

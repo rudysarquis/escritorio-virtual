@@ -20,10 +20,12 @@ The fonts are WOFF2 web subsets: latin and latin-ext in `app/fonts`, latin only 
   (`eleven_text_to_sound_v2`) and mastered for the office. Sound effects created with ElevenLabs. Every file's prompt,
   origin and SHA-256 is listed in [docs/office-foley-provenance.json](docs/office-foley-provenance.json). Nothing is
   generated while the office runs.
-- **Background music** (`app/office-score/`): instrumental loops generated for My Virtual Office with the ElevenLabs
-  music model (`music_v2_5`) and made into seamless loops by `tools/office-score/generate.py`. Music created with
-  ElevenLabs. Every file's prompt, model, song id and SHA-256 is listed in
+- **Background music** (`app/office-score/`): lo-fi loops synthesized for this fork by `tools/office-score/lofi.py`, without
+  samples or a music service. They replace the original's soundtrack. Every file's seed and SHA-256 is listed in
   [app/office-score/provenance.json](app/office-score/provenance.json). Nothing is generated while the office runs.
+- **Rain in six of the loops** (`tools/office-score/rain.mp3`): "Light Rain Distant Thunder July 5th 2016" by kvgarlic,
+  [Freesound 349454](https://freesound.org/people/kvgarlic/sounds/349454/), CC0 1.0 (public domain dedication),
+  re-encoded and mixed under the music.
 
 ## Apps built into the office
 

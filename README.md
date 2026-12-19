@@ -2,7 +2,8 @@
 
 > **Modified version (fork)** of [My Virtual Office](https://github.com/eliautobot/my-virtual-office) by eliautobot,
 > under the same licence, AGPL-3.0-or-later. Changed since 2026-12-18: no demo mode, no license key and no agent
-> limit. Not an official release and not supported by the original author. To support the original project, see
+> limit, one desk for each project with only its own chats, and more: see **[What this fork changes](docs/FORK-CHANGES.md)**.
+> Not an official release and not supported by the original author. To support the original project, see
 > [myvirtualoffice.ai](https://myvirtualoffice.ai/). The documentation below comes from the original.
 
 # My Virtual Office
@@ -657,8 +658,8 @@ changing the model in the agent's settings (Agent Studio) replaces the one picke
   with the floor, chairs, the coffee machine, microwave and fridge, the courier's knock, applause,
   ping-pong, darts, pets, and rain or thunder at the windows. Each comes from its place in the
   room, panned and fading with the camera and softer through walls, in 2D and 3D.
-- A soundtrack of 18 calm piano tracks with soft 8-bit and 16-bit game sounds, three for each part
-  of the day, following your clock: some very calm, some with a gentle bounce, all background-level.
+- A soundtrack of 18 lo-fi tracks, three for each part of the day, one of them with quiet rain,
+  following your clock: calmer at night, with more beat in the morning, all background-level.
 - **Office voices**, **Chat window voice** and **Host-Caster** have their own volume, beside general volume.
   Host-Caster's is on its window too: a volume pill that shows when you point at or touch the window.
 - **Hear nearby agents** (optional): agents near the camera speak their finished replies from
@@ -831,6 +832,7 @@ reach the container count: with Docker Compose that means the variables listed u
 | `VO_CLAUDE_CODE_WORKSPACE_ROOT`, `VO_CLAUDE_CODE_MAIN_WORKSPACE` | /data/claude-code-agents, /data/claude-code-main | Claude Code workspaces |
 | `VO_CLAUDE_CODE_PERMISSION_MODE` | acceptEdits | Starting [permissions](#agent-permissions) of a Claude Code agent nobody has set yet (`acceptEdits` = Edit files) |
 | `VO_CLAUDE_CODE_MODEL` | *(empty)* | Default Claude Code model |
+| `VO_TERMINAL_ENABLED` | 0 | Shows **Open in the terminal** on Claude Code chats (an office running on a Linux desktop) |
 | `VO_CLAUDE_CODE_INCLUDE_MAIN`, `VO_CLAUDE_CODE_INCLUDE_NATIVE_AGENTS`, `VO_CLAUDE_CODE_REGISTER_NATIVE_AGENTS` | 1 | Claude Code discovery and registration |
 | `VO_OPENCODE_ENABLED` | false | OpenCode provider |
 | `VO_OPENCODE_BIN`, `VO_OPENCODE_CONFIG_DIR` | opencode, /data/opencode-config | OpenCode CLI and config |
@@ -1031,6 +1033,7 @@ are missing. Live tests need `VO_TEST_URL` pointing at a disposable office.
   [0.8.0](docs/RELEASE-NOTES-0.8.0.md),
   [0.7.4](docs/RELEASE-NOTES-0.7.4.md),
   [0.7.3](docs/RELEASE-NOTES-0.7.3.md), [0.7.2](docs/RELEASE-NOTES-0.7.2.md)
+- [What this fork changes](docs/FORK-CHANGES.md): the differences from the original project
 - [Updating](docs/UPDATING.md): back up, update, roll back, and how the new version check works
 - [Provider SDK](docs/PROVIDER-SDK.md): write your own provider extension
 - [Hermes Provider Adapter](docs/HERMES_PROVIDER_ADAPTER.md) and

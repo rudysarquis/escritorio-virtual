@@ -41,7 +41,8 @@ def main():
         assert peak < -0.5 and not (np.abs(x) > 0.999).any(), f"{t['file']}: peak {peak:.1f} dBFS"
         mono = x.reshape(-1, 2).mean(axis=1)
         quiet = [20 * np.log10(max(np.sqrt(np.mean(s * s)), 1e-9)) for s in np.array_split(mono, int(seconds))]
-        assert min(quiet) > -45, f"{t['file']}: a silent second ({min(quiet):.0f} dBFS)"
+        # (a rest between two phrases goes down to about -51 in the tracks without rain)
+        assert min(quiet) > -55, f"{t['file']}: a silent second ({min(quiet):.0f} dBFS)"
     print(f"{len(prov)} loops: hashes, lengths, levels and the player's catalog check out.")
 
 
