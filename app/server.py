@@ -9430,7 +9430,40 @@ def _claude_code_text_from_content(content):
     return ""
 
 
-def _claude_code_session_records(limit=80):
+_CLAUDE_CODE_RECORD_CACHE = {}  # path -> ((mtime_ns, size), record): transcripts can be hundreds of MB
+_CLAUDE_CODE_CWD_CACHE = {}     # path -> the folder its session started in
+
+
+def _claude_code_session_cwd(path):
+    """The folder a transcript's session started in, from its first lines ("" when it does not say)."""
+    if path in _CLAUDE_CODE_CWD_CACHE:
+        return _CLAUDE_CODE_CWD_CACHE[path]
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            for _index, line in zip(range(200), handle):
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(row, dict) and row.get("cwd"):
+                    _CLAUDE_CODE_CWD_CACHE[path] = str(row["cwd"])
+                    return _CLAUDE_CODE_CWD_CACHE[path]
+    except OSError:
+        pass
+    return ""
+
+
+def _claude_code_agent_workspace(profile):
+    """The real project folder whose sessions belong to this desk ("" = every session, for Main only)."""
+    profile = str(profile or "main")
+    if profile == "main":
+        return ""
+    return os.path.realpath(_claude_code_provider()._workspace_for_profile(profile))
+
+
+def _claude_code_session_records(limit=80, workspace=""):
+    """Native sessions, newest first; with ``workspace``, only those started in that folder. Without this, every
+    desk listed (and followed, resumed or deleted) the sessions of all the other projects on the computer."""
     projects_dir = _claude_code_projects_dir()
     if not os.path.isdir(projects_dir):
         return []
@@ -9438,6 +9471,10 @@ def _claude_code_session_records(limit=80):
     for path in glob.glob(os.path.join(projects_dir, "*", "*.jsonl")):
         if ".deleted." in os.path.basename(path):
             continue
+        if workspace:
+            started_in = _claude_code_session_cwd(path)
+            if not started_in or os.path.realpath(started_in) != workspace:
+                continue
         session_id = _claude_code_valid_session_id(os.path.splitext(os.path.basename(path))[0])
         if not session_id:
             continue
@@ -9447,6 +9484,11 @@ def _claude_code_session_records(limit=80):
         updated_at = None
         try:
             stat = os.stat(path)
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            cached = _CLAUDE_CODE_RECORD_CACHE.get(path)
+            if cached and cached[0] == stamp:
+                records.append(dict(cached[1]))
+                continue
             updated_at = _epoch_to_utc_iso(stat.st_mtime)
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
@@ -9473,23 +9515,25 @@ def _claude_code_session_records(limit=80):
                         preview = text.replace("\n", " ").strip()[:300]
         except OSError:
             continue
-        records.append({
+        record = {
             "id": session_id,
             "path": path,
             "title": title or session_id,
             "preview": preview,
             "updatedAt": updated_at,
             "cwd": cwd,
-        })
+        }
+        _CLAUDE_CODE_RECORD_CACHE[path] = (stamp, record)
+        records.append(dict(record))
     records.sort(key=lambda row: str(row.get("updatedAt") or ""), reverse=True)
     return records[: max(1, int(limit))]
 
 
-def _claude_code_find_session_file(session_id):
+def _claude_code_find_session_file(session_id, workspace=""):
     wanted = _claude_code_valid_session_id(session_id)
     if not wanted:
         return ""
-    for row in _claude_code_session_records(limit=500):
+    for row in _claude_code_session_records(limit=500, workspace=workspace):
         if str(row.get("id") or "") == wanted:
             return str(row.get("path") or "")
     return ""
@@ -9502,7 +9546,7 @@ def _chat_sessions_list_claude_code(agent_ref, limit=40):
         return {"ok": False, "error": f"Claude Code home not found at {home_path}", "sessions": []}
     active_id = _get_claude_code_session_id(agent_ref["profile"] or "main")
     sessions = []
-    for row in _claude_code_session_records(limit=limit):
+    for row in _claude_code_session_records(limit=limit, workspace=_claude_code_agent_workspace(agent_ref["profile"])):
         session_id = row.get("id")
         sessions.append({
             "id": session_id,
@@ -9862,7 +9906,7 @@ def handle_chat_session_delete(agent_id, session_id, body=None):
             _delete_chat_session_mirror(kind, profile, session_id)
         return outcome, 200 if outcome.get("ok") else 502
     if kind in ("claude-code", "claudecode", "claude"):
-        path = _claude_code_find_session_file(session_id)
+        path = _claude_code_find_session_file(session_id, _claude_code_agent_workspace(profile))
         if not path:
             return {"ok": False, "error": "Claude Code session not found"}, 404
         deleted_path = f"{path}.deleted.{_utc_now_iso().replace(':', '-')}"
@@ -9931,7 +9975,7 @@ def handle_chat_session_switch(agent_id, session_id, body=None):
         messages = _activate_provider_session(kind, profile, session_id, messages, source="manual-switch")
         return {"ok": True, "providerKind": kind, "profile": profile, "sessionId": session_id, "sessionKey": f"hermes:{profile}:{session_id}", "messages": messages}, 200
     if kind in ("claude-code", "claudecode", "claude"):
-        path = _claude_code_find_session_file(session_id)
+        path = _claude_code_find_session_file(session_id, _claude_code_agent_workspace(profile))
         if not path:
             return {"ok": False, "error": "Claude Code session not found"}, 404
         messages = _claude_code_jsonl_to_chat_messages(path, agent_ref)
@@ -16712,7 +16756,10 @@ def _sync_provider_active_session(agent, force=False):
     explicit_selection = str(state.get("source") or "") in {
         "manual-switch", "new-session", "sdk-run", "sdk-run-pending"
     }
-    should_import = not current_id or (
+    # An automatic selection that is not one of this agent's own sessions is let go.
+    foreign = str(state.get("source") or "") == "native-follow" and current_id not in {
+        str(row.get("id") or "") for row in sessions}
+    should_import = not current_id or foreign or (
         newest_id
         and newest_id != current_id
         and (

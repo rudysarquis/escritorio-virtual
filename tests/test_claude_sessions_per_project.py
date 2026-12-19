@@ -1,0 +1,72 @@
+"""Each Claude Code desk sees only the sessions started in its own project folder."""
+import json
+import os
+import sys
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import server
+
+ONE, TWO = "aaaaaaaa-0000-0000-0000-000000000001", "bbbbbbbb-0000-0000-0000-000000000002"
+
+
+@pytest.fixture
+def office(tmp_path):
+    for name in ("one", "two"):
+        (tmp_path / "real" / name).mkdir(parents=True)
+    (tmp_path / "desks").mkdir()
+    for name in ("one", "two"):   # desks are links to the projects
+        (tmp_path / "desks" / name).symlink_to(tmp_path / "real" / name)
+    paths = {}
+    for name, sid, day in (("one", ONE, "01"), ("two", TWO, "02")):
+        folder = tmp_path / "home" / "projects" / name
+        folder.mkdir(parents=True)
+        paths[name] = folder / f"{sid}.jsonl"
+        paths[name].write_text("\n".join(json.dumps(row) for row in (
+            {"type": "summary"},
+            {"type": "user", "sessionId": sid, "cwd": str(tmp_path / "real" / name),
+             "timestamp": f"2026-12-{day}T10:00:00Z", "message": {"role": "user", "content": f"hello {name}"}})) + "\n")
+    provider = mock.Mock()
+    provider._workspace_for_profile = lambda profile: str(tmp_path / "desks" / profile)
+    with mock.patch.object(server, "_claude_code_provider", lambda: provider), \
+            mock.patch.object(server, "_claude_code_home_path", lambda: str(tmp_path / "home")):
+        yield paths
+
+
+def listed(profile):
+    return [row["id"] for row in server._chat_sessions_list_claude_code({"profile": profile})["sessions"]]
+
+
+def test_each_desk_lists_its_own_project(office):
+    assert listed("one") == [ONE] and listed("two") == [TWO]
+    assert listed("main") == [TWO, ONE]
+
+
+def test_another_projects_session_cannot_be_opened_or_deleted(office):
+    ref = {"providerKind": "claude-code", "profile": "one", "agentId": "claude-code-one"}
+    with mock.patch.object(server, "_chat_sessions_agent", lambda _agent: ref):
+        assert server.handle_chat_session_switch("claude-code-one", TWO)[1] == 404
+        assert server.handle_chat_session_delete("claude-code-one", TWO)[1] == 404
+    assert office["two"].exists()
+
+
+def test_a_changed_transcript_is_read_again(office):
+    assert listed("one") == [ONE]
+    with open(office["one"], "a") as handle:
+        handle.write(json.dumps({"type": "last-prompt", "lastPrompt": "a newer title"}) + "\n")
+    assert server._chat_sessions_list_claude_code({"profile": "one"})["sessions"][0]["title"] == "a newer title"
+
+
+def test_a_desk_stuck_on_another_projects_session_lets_it_go(office):
+    agent = {"id": "claude-code-one", "providerKind": "claude-code", "providerAgentId": "one",
+             "capabilities": {"sessions": True}}
+    stuck = {"sessionId": TWO, "source": "native-follow", "selectedAt": 9e9, "nativeUpdatedEpoch": 9e9}
+    own = {"ok": True, "sessions": [{"id": ONE, "updatedAt": "2026-12-01T10:00:00Z"}]}
+    with mock.patch.object(server, "_load_provider_active_session", lambda *_a: stuck), \
+            mock.patch.object(server, "handle_chat_sessions_list", lambda *_a, **_k: (own, 200)), \
+            mock.patch.object(server, "handle_chat_session_switch", lambda *_a: ({"ok": True, "messages": []}, 200)), \
+            mock.patch.object(server, "_save_provider_active_session", lambda _k, _p, sid, **_o: {"sessionId": sid}):
+        assert server._sync_provider_active_session(agent, force=True)["sessionId"] == ONE
