@@ -75,7 +75,6 @@ if (browser) {
         { method: 'POST', path: '/setup/save', handle: (r, req, url, body) => { saves.push(body); return json(r, { ok: true }); } },
         { method: 'POST', path: '/api/codex/test', handle: (r, req, url, body) => { cliTests.push(body); return json(r, { ok: true, protocol: 'app-server', agents: [{ name: '<b>x</b>' }] }); } },
         { method: 'POST', path: '/api/browser/test', handle: (r) => json(r, { ok: false, error: 'not_found' }, 404) },
-        { method: 'POST', path: '/api/license/activate', handle: (r) => json(r, { ok: true, tierName: '<img src=x onerror=window.__xss=3>' }) },
       ];
       const { page, context, blocked } = await guardedPage(browser, { mocks });
       await page.route('**/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>office</p>' }));
@@ -85,10 +84,7 @@ if (browser) {
       check(results, await page.inputValue('#s-weather-city') === 'Austin' && await page.inputValue('#s-weather-state') === 'TX', 'weather pre-filled');
       check(results, await page.$eval('#s-claude-permission', (s) => s.value) === 'dontAsk', 'unknown Claude permission kept as (current)');
       check(results, await page.$eval('#s-sms-agent', (s) => s.value) === 'adler', 'SMS owner pre-filled');
-      await page.fill('#s-license-key', 'KEY');
-      await page.click('[data-action="activate-license"]');
-      await page.waitForSelector('#license-status .status-box.success');
-      check(results, (await page.textContent('#license-status')).includes('<img'), 'license tier shown as text');
+      check(results, await page.locator('#s-license-key').count() === 0, 'this fork asks for no license key');
 
       await page.evaluate(() => window.VOSetup.showStep(2));
       // Codex now lives in Agent Providers. Follow the wizard action without opening another office.

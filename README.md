@@ -1,3 +1,10 @@
+# Escritório Virtual
+
+> **Modified version (fork)** of [My Virtual Office](https://github.com/eliautobot/my-virtual-office) by eliautobot,
+> under the same licence, AGPL-3.0-or-later. Changed since 2026-12-18: no demo mode, no license key and no agent
+> limit. Not an official release and not supported by the original author. To support the original project, see
+> [myvirtualoffice.ai](https://myvirtualoffice.ai/). The documentation below comes from the original.
+
 # My Virtual Office
 
 🌐 **[myvirtualoffice.ai](https://myvirtualoffice.ai/)**
@@ -174,7 +181,7 @@ server relays to it.
 
 The setup wizard at `/setup` walks you through:
 
-1. **License key** (or skip to use the demo).
+1. **Welcome.**
 2. **Name your office.**
 3. **Connect agent providers:** OpenClaw, Hermes and Claude Code. The Hermes step uses the
    same form as Agent Providers (see [Connect your Hermes](#connect-your-hermes)). Codex connects in
@@ -704,42 +711,7 @@ changing the model in the agent's settings (Agent Studio) replaces the one picke
 
 ## Demo and Full License
 
-### Free demo
-Works without a license key:
-- Up to 3 agents in the office. With more connected, the office first takes one agent from each provider, in
-  the order it finds the providers (an online agent when it has one), then fills the free places in that order.
-  So with 3 providers or fewer each gets at least one agent in the office; with 4 or more (say OpenClaw, Hermes,
-  Codex and Claude Code), the providers found last get none. The chat window still lists and chats with every
-  connected agent.
-- Chat with them, Agent PC, Preview Bubbles for files and web pages.
-- Voice: speech to text, read aloud, voice mode, voice services (Settings > Voice) and each agent's own voice
-  (click the agent > Voice, or Settings > Voice).
-- Projects, Meetings, Skills library, Models and Providers pages, branches.
-- Weather and day and night, themes, API usage and PC performance.
-- The office pet (its settings live in the office editor).
-
-Demo mode shows a DEMO badge (in the dock, and in the top bar on phones). These features are locked and show a
-short "licensed feature" window instead:
-- **Agent Studio:** creating agents and changing their looks, branch and desk (an agent's voice is free, above).
-- **Edit office:** furniture, walls, floors, layouts and pet settings.
-- **Cron jobs** page.
-- **SMS panel.**
-- **Agent browser** panel (and browser previews in Preview Bubbles).
-
-### Full license
-Unlocks everything above: unlimited agents, Agent Studio, the office editor and layouts, pet
-settings, Cron jobs, the SMS panel and the Agent Browser, and removes the DEMO badge.
-
-### How to activate
-Enter your key in the first step of the setup wizard at `http://<host>:8090/setup`. To add a key
-later, click the DEMO badge or open **Settings > Help > Run the setup wizard**. Keys look like this:
-
-```
-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-```
-
-The key is checked once online with Lemon Squeezy and then works offline. It is stored in
-`/data/license.json` and survives restarts and updates.
+This fork has no demo mode: every feature is unlocked, with no license key and no agent limit.
 
 ## Security and Remote Access
 
@@ -1094,9 +1066,8 @@ Virtual Office remains open source. You may use, modify, host, and redistribute 
 AGPL. If you modify the app and make it available to users over a network, you must offer those
 users the corresponding source code for your modified version.
 
-Paid license keys unlock the premium features of the self-hosted app (see
-[Demo and Full License](#demo-and-full-license)) and support the official distribution.
-Commercial licensing is available separately for organizations that need terms outside the AGPL.
+The original project sells license keys and commercial licensing for its official distribution; this fork does not
+use or need them.
 
 Third-party components (fonts, the Markdown parser, Node.js and the provider layer's npm packages) keep their own
 licences: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

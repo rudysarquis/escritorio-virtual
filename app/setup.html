@@ -157,25 +157,17 @@
         </div>
         <p class="hint" id="step-counter" aria-live="polite" style="text-align:center;margin:-14px 0 18px">Step 1 of 8</p>
 
-        <!-- Step 0: License Key -->
+        <!-- Step 0: Welcome (this fork needs no license key) -->
         <section class="step active" id="step-0" aria-labelledby="t-0">
-            <h2 class="step-title" id="t-0">LICENSE KEY</h2>
-            <div class="step-desc">Enter your license key to unlock all features, or continue with the free demo.</div>
-            <label for="s-license-key">License Key</label>
-            <input type="text" id="s-license-key" class="mono" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" autocomplete="off" spellcheck="false">
-            <div id="license-status"></div>
-            <div class="inline-actions">
-                <button type="button" class="small" data-action="activate-license"><svg class="vo-icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg>Activate</button>
-            </div>
+            <h2 class="step-title" id="t-0">WELCOME</h2>
+            <div class="step-desc">Set up your office in a few steps. Every feature is unlocked and there is no agent limit.</div>
             <div class="note">
-                <b>Demo mode:</b> Free to use with up to 3 agents. Browser panel, SMS panel, cron manager, and voice input are locked.<br><br>
-                <b>Full license ($35.99):</b> Unlimited agents, all features unlocked.<br>
-                <b>Early bird ($9.99):</b> Same as full, at the launch price.<br><br>
-                Get your key at <a href="https://myvirtualoffice.ai" target="_blank" rel="noopener noreferrer">myvirtualoffice.ai</a>
+                This is a modified version of <a href="https://github.com/eliautobot/my-virtual-office" target="_blank" rel="noopener noreferrer">My Virtual Office</a>,
+                free software under the AGPL-3.0. <a href="https://github.com/rudysarquis/escritorio-virtual" target="_blank" rel="noopener noreferrer">Source code of this version</a>
             </div>
             <div class="btn-row">
                 <span></span>
-                <button type="button" data-step="1">Skip / Continue →</button>
+                <button type="button" data-step="1">Continue →</button>
             </div>
         </section>
 
@@ -518,30 +510,10 @@
             var title = $('t-' + n);
             if (title) { title.setAttribute('tabindex', '-1'); title.focus({ preventScroll: true }); }
             window.scrollTo(0, 0);
-            if (n === 0) checkExistingLicense();
             if (n === 2) discoverAgents();
             if (n === 4 && $('s-sms-enable').checked) populateSmsAgentSelect();
             if (n === 6) loadAccess();
             if (n === 7) renderSummary();
-        }
-
-        // ---------- license ----------
-        function activateLicense(btn) {
-            var key = $('s-license-key').value.trim();
-            var statusEl = $('license-status');
-            if (!key) { box(statusEl, 'error', 'Please enter a license key'); return; }
-            box(statusEl, 'info', 'Validating…');
-            busy(btn, true);
-            jsonRequest('/api/license/activate', { key: key }).then(function (d) {
-                if (d.ok) box(statusEl, 'success', OK + '' + escapeHtml(d.tierName || 'License') + ' activated! All features unlocked.');
-                else box(statusEl, 'error', NO + '' + escapeHtml(d.error || 'Invalid key'));
-            }).finally(function () { busy(btn, false); });
-        }
-
-        function checkExistingLicense() {
-            jsonRequest('/api/license').then(function (d) {
-                if (d && d.licensed) box($('license-status'), 'success', OK + '' + escapeHtml(d.tierName || 'License') + ' active');
-            });
         }
 
         // ---------- toggles ----------
@@ -1208,7 +1180,6 @@
             var btn = event.target.closest('[data-action]');
             if (!btn) return;
             var action = btn.dataset.action;
-            if (action === 'activate-license') activateLicense(btn);
             else if (action === 'detect-agents') detectAgents(btn);
             else if (action === 'configure-gateway') configureGateway(btn);
             else if (action === 'connect-openclaw') layerConnect(btn);
@@ -1223,10 +1194,8 @@
             else if (action === 'retry-prefill') loadPrefill();
             else if (action === 'finish') finishSetup(btn);
         });
-        $('s-license-key').addEventListener('keydown', function (e) { if (e.key === 'Enter') activateLicense(document.querySelector('[data-action="activate-license"]')); });
 
         window.VOSetup = { buildPayload: buildPayload, prefill: prefill, showStep: showStep };
-        checkExistingLicense();
         loadPrefill();
         syncToggles();
         mountHermesForm();
