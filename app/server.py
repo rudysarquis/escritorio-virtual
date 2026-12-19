@@ -9598,6 +9598,41 @@ def find_chat_session(agent_id, session_id, manage=False):
     return {"session": next((r for r in rows if isinstance(r, dict) and wanted == str(r.get("id") or "")), None)}
 
 
+def chat_terminal_command():
+    """The terminal program of this computer, or "": only where the person running the office asked for it
+    (VO_TERMINAL_ENABLED=1) and has a desktop. It opens windows on the office's own screen."""
+    if str(os.environ.get("VO_TERMINAL_ENABLED") or "").strip().lower() not in ("1", "true", "yes", "on"):
+        return ""
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return ""
+    return shutil.which("gnome-terminal") or shutil.which("x-terminal-emulator") or ""
+
+
+def open_chat_in_terminal(agent_id, session_id):
+    """Continues one Claude Code chat in a terminal window, in its project's folder: (payload, status)."""
+    agent_ref = _chat_sessions_agent(agent_id)
+    if not agent_ref or agent_ref["providerKind"] not in ("claude-code", "claudecode", "claude"):
+        return {"ok": False, "error": "Only Claude Code chats open in the terminal"}, 400
+    terminal = chat_terminal_command()
+    if not terminal:
+        return {"ok": False, "error": "The terminal is not enabled in this office"}, 501
+    wanted = _claude_code_valid_session_id(session_id)
+    path = _claude_code_find_session_file(wanted, _claude_code_agent_workspace(agent_ref["profile"])) if wanted else ""
+    folder = _claude_code_session_cwd(path) if path else ""
+    if not folder or not os.path.isdir(folder):
+        return {"ok": False, "error": "This chat was not found on this computer"}, 404
+    # (the id is an argument of its own, never part of the script; the shell stays when Claude Code ends)
+    shell = ["bash", "-ic", 'claude --resume "$1"; exec bash', "office", wanted]
+    start = ["--"] if os.path.basename(terminal) == "gnome-terminal" else ["-e"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("VO_")}
+    try:
+        subprocess.Popen([terminal, *start, *shell], cwd=folder, env=env, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as exc:
+        return {"ok": False, "error": f"The terminal did not open: {exc}"}, 502
+    return {"ok": True}, 200
+
+
 def _chat_sessions_list_claude_code(agent_ref, limit=40):
     cfg = VO_CONFIG.get("claudeCode", {}) or {}
     home_path = _claude_code_home_path()

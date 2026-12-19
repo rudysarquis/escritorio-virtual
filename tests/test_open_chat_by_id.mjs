@@ -58,3 +58,28 @@ test('what may be pasted', () => {
   assert.equal(nativeIdOf('agent:main:main'), 'agent:main:main');
   assert.equal(nativeIdOf(null), '');
 });
+test('a chat opens in the terminal for the owner only, and not while it works', async () => {
+  const make = ({ level = 'manage', terminal = true, runs = [] } = {}) => {
+    const { self, calls } = chat({}, { level });
+    Object.assign(self, { need: () => ({ a: { id: 1, key: 'desk', nativeId: 'desk' }, s: { id: 7, key: ID } }), runs: new Map(runs.entries()),
+      registry: { manifest: () => ({}) }, capsOf: () => ({ terminal }) });
+    return { self, calls };
+  };
+  const ok = make();
+  assert.deepEqual(await ok.self.openTerminal(P, 1, 7), { opened: true });
+  assert.deepEqual(ok.calls, [['terminal', { agentKey: 'desk', sessionKey: ID }]]);
+  for (const [o, why] of [[{ level: 'chat' }, /owner/], [{ terminal: false }, /can't be opened/], [{ runs: [{ sessionId: 7 }] }, /Stop the running/]]) {
+    const no = make(o);
+    await assert.rejects(no.self.openTerminal(P, 1, 7), why);
+    assert.equal(no.calls.length, 0);
+  }
+});
+test('the desk bubble says when its chat was last used', () => {
+  const src = fs.readFileSync(new URL('../app/game.js', import.meta.url), 'utf8');
+  const take = name => new RegExp(`function ${name}\\([\\s\\S]*?\\n}`).exec(src)[0];
+  const label = new Function('window', `${take('_friendlySessionLabel')}\n${take('_datedSessionLabel')}\nreturn _datedSessionLabel;`)({ VOI18n: { language: 'pt-BR' } });
+  const at = new Date(new Date().getFullYear(), 11, 18, 21, 56).getTime();
+  assert.equal(label({ title: 'Claude Code 0a1b2c3d' }, at), '18/12 21:56 · Current chat');
+  assert.match(label({ title: 'Claude Code 0a1b2c3d' }, new Date(2020, 0, 2, 3, 4).getTime()), /^02\/01\/20 03:04 · /);
+  assert.equal(label({ title: 'Plan' }, 0), 'Plan');
+});

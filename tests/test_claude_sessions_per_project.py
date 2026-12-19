@@ -105,3 +105,22 @@ def test_only_the_conversation_is_shown(office):
     assert [(m["text"], m["ts"]) for m in shown] == [("hello one", "2026-12-01T10:00:00Z"), ("hi", "2026-12-01T10:00:03Z")]
     listed_row = server._claude_code_session_records(workspace=server._claude_code_agent_workspace("one"))[0]
     assert listed_row["title"] == "hello one" and listed_row["preview"] == "hi"
+
+
+def test_a_chat_opens_in_the_terminal_of_its_own_project(office, monkeypatch, tmp_path):
+    ref = {"providerKind": "claude-code", "profile": "one", "agentId": "claude-code-one"}
+    opened = mock.Mock()
+    monkeypatch.setattr(server, "_chat_sessions_agent", lambda _agent: ref)
+    monkeypatch.setattr(server.subprocess, "Popen", opened)
+    monkeypatch.setattr(server.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setenv("DISPLAY", ":1")
+    monkeypatch.delenv("VO_TERMINAL_ENABLED", raising=False)
+    assert server.open_chat_in_terminal("claude-code-one", ONE)[1] == 501   # off unless asked for
+    monkeypatch.setenv("VO_TERMINAL_ENABLED", "1")
+    for bad in (TWO, "", "$(touch x)", "--dangerously-skip-permissions"):
+        assert server.open_chat_in_terminal("claude-code-one", bad)[1] == 404, bad
+    opened.assert_not_called()
+    assert server.open_chat_in_terminal("claude-code-one", ONE)[1] == 200
+    command, options = opened.call_args[0][0], opened.call_args[1]
+    assert command[0] == "/usr/bin/gnome-terminal" and command[-1] == ONE and ONE not in command[-3]
+    assert options["cwd"] == str(tmp_path / "real" / "one") and "VO_TERMINAL_ENABLED" not in options["env"]

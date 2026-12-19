@@ -23,7 +23,7 @@
 // the chat window as the provider's own app offers them (Codex: its /permissions presets and its Plan mode), set on its session
 export const CAPABILITIES = Object.freeze(['chat', 'sessions', 'models', 'effort', 'attachments', 'approvals', 'stop', 'taskProgress', 'presence', 'decisions', 'speak', 'listen',
   'agents', 'tools', 'context', 'questions', 'plan', 'commands', 'observe', 'settings', 'rewrite', 'media', 'queue', 'tasks', 'browser', 'phone', 'files',
-  'rewind', 'branch', 'titles', 'archive', 'projectInstructions', 'nativeProjects', 'native', 'search', 'computer', 'screen', 'permissions']);
+  'rewind', 'branch', 'titles', 'archive', 'projectInstructions', 'nativeProjects', 'native', 'search', 'computer', 'screen', 'permissions', 'terminal']);
 export const CONNECTION_KINDS = Object.freeze(['remote', 'host-process']);
 export const TRANSPORTS = Object.freeze(['network', 'process']);
 export const FIELD_TYPES = Object.freeze(['text', 'url', 'secret', 'select', 'number', 'path', 'boolean']);
@@ -501,7 +501,7 @@ export const BUILTIN_MANIFESTS = Object.freeze([
     official: 'My Virtual Office\'s own provider runs, through the office server\'s chat bridge (app/office_chat_bridge.py, loopback only)',
     fields: [],
     capabilities: { chat: true, sessions: true, models: true, effort: true, attachments: true, files: true, approvals: true, stop: true,
-      agents: true, tools: true, context: true, rewrite: false },
+      agents: true, tools: true, context: true, rewrite: false, terminal: true },
   },
 ].map(m => Object.freeze(m)));
 /** Kinds the layer keeps to itself (the office's own, above): never listed, added or changed by a person. */

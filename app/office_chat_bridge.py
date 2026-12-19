@@ -988,6 +988,18 @@ class Bridge:
             if status >= 400 or not payload.get("ok"):
                 raise BridgeError(status if status >= 400 else 502, "delete_failed", str(payload.get("error") or "Not deleted"))
             return {"ok": True}
+        if route == "sessions/terminal":
+            if not manage:
+                raise BridgeError(403, "forbidden", "Only the office's owner can open the terminal")
+            ref, session = self.agent(body.get("agent")), str(body.get("session") or "").strip()
+            if not ref["caps"].get("terminal"):
+                raise BridgeError(501, "unsupported", "This agent's chats do not open in the terminal")
+            if self.running_for(ref["officeId"], session):
+                raise BridgeError(409, "busy", "That chat is still working: stop it first")
+            payload, status = self.ops.open_terminal(ref, session)
+            if status >= 400 or not payload.get("ok"):
+                raise BridgeError(status if status >= 400 else 502, "terminal_failed", str(payload.get("error") or "Not opened"))
+            return {"ok": True}
         if route == "sessions/rename":
             raise BridgeError(501, "unsupported", "Office agents do not rename their chats")
         raise BridgeError(404, "not_found", "No such bridge route")
@@ -1123,6 +1135,7 @@ def describe_agent(row, ops):
         transport = "sdk"
     flags = row.get("capabilities") if isinstance(row.get("capabilities"), dict) else {}
     caps = office_caps(flags, kind, transport)
+    caps["terminal"] = kind == "claude-code" and caps["sessions"] and bool(getattr(ops, "has_terminal", bool)())
     if not caps["chat"]:
         return None
     return {
@@ -1345,6 +1358,13 @@ class ServerOps:
 
     def find_session(self, ref, session, manage):
         return self._f("find_chat_session")(ref["id"], session, manage=manage)
+
+    def has_terminal(self):
+        find = self.ns.get("chat_terminal_command")
+        return bool(find and find())
+
+    def open_terminal(self, ref, session):
+        return self._f("open_chat_in_terminal")(ref["id"], session)
 
     def create_session(self, ref):
         return self._f("handle_chat_session_create")(ref["id"], {"agentId": ref["id"]})

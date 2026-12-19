@@ -34,7 +34,7 @@ export const OFFICE_LABEL = 'This office';
 const BASE = '/api/office-bridge';
 // the events a run may carry (every run-scoped one but run.start, which the layer sends itself when the run is taken)
 const RUN_EVENTS = new Set(Object.entries(EVENT_SPEC).filter(([t, s]) => Object.hasOwn(s, 'runId') && t !== 'run.start').map(([t]) => t));
-const CAP_NAMES = ['chat', 'sessions', 'models', 'effort', 'attachments', 'files', 'approvals', 'stop', 'tools', 'context', 'questions', 'plan', 'media'];
+const CAP_NAMES = ['chat', 'sessions', 'models', 'effort', 'attachments', 'files', 'approvals', 'stop', 'tools', 'context', 'questions', 'plan', 'media', 'terminal'];
 // (the office's provider ids, by the names its own window shows; an extension's id is its own name)
 const PROVIDER_LABELS = { 'claude-code': 'Claude Code', opencode: 'OpenCode', antigravity: 'Antigravity', hermes: 'Hermes', 'hermes-api': 'Hermes' };
 export const providerLabel = id => PROVIDER_LABELS[id] || String(id || 'Agent').replace(/[-_]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
@@ -136,6 +136,7 @@ export class OfficeBridge {
           ...(r.session && typeof r.session === 'object' ? { session: r.session } : {}), ...(r.running ? { running: true } : {}) };
       }
       case 'patchSession': await this.request('POST', '/sessions/rename', { body: { agent, session: p.sessionKey, title: str(p.label, 120) } }); return {};
+      case 'terminal': await this.request('POST', '/sessions/terminal', { body: { agent, session: p.sessionKey } }); return {};
       case 'deleteSession': await this.request('POST', '/sessions/delete', { body: { agent, session: p.sessionKey } }); return {};
       case 'run': return this.run(cid, p);
       case 'stop': {

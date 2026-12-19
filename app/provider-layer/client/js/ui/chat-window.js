@@ -1450,6 +1450,7 @@ export function create(a, mgr, o = {}) {
       ...((view() || oc) && caps.branch && (!oc || manage) ? [{ label: oc ? 'Fork with history' : 'Branch', sub: 'The whole chat, in a new one', run: () => branchChat(s) }] : []),
       ...(caps.branch && manage ? [{ label: 'New nested chat', sub: 'A blank child, without history', run: () => branchChat(s, true) }] : []),
       { label: 'Copy ID', sub: 'The provider’s own id for this chat', run: () => copyText(s.key).then(ok => ok && app.toast?.('Copied')) },
+      ...(caps.terminal ? [{ label: 'Open in the terminal', sub: 'Continue this chat in a window on this computer', run: () => openTerminal(s) }] : []),
     ] : [];
     popup(anchor, [
       ...(!oc || (manage && caps.titles !== false) ? [{ label: oc ? 'Rename on OpenClaw' : 'Rename', run: () => rename(s) }] : []),
@@ -1520,6 +1521,10 @@ export function create(a, mgr, o = {}) {
     finally { w.forkingInput = false; }
   }
   /** A chat archived on its provider; it leaves the list here (the open one: a new chat instead). */
+  async function openTerminal(s) {
+    try { await post('/api/providers/terminal', { agent: s.agentId || W.agentId, session: s.id }); app.toast?.('Opened in the terminal'); }
+    catch (e) { app.toast?.(e.message || 'The terminal did not open', 'bad'); }
+  }
   async function archiveChat(s) {
     try {
       const agent = s.agentId || W.agentId;

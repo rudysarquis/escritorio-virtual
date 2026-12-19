@@ -291,6 +291,16 @@ export class Chat {
     return { session: this.sessions.get(P.account.id, ns.id),
       ...(forkInput ? { editorText: typeof r.editorText === 'string' ? r.editorText : '', reattach: !!r.reattach } : {}) };
   }
+  /** Continues a chat in a terminal window on the office's own computer (the owner only). */
+  async openTerminal(P, agentId, sessionId) {
+    const { a, s } = this.need(P, agentId, sessionId);
+    const c = this.linkOf(a), m = this.registry.manifest(c.kind);
+    if (!this.capsOf(a, c, m).terminal || !s || s.key === LAZY_KEY) throw new ChatError(400, 'bad_request', 'This chat can\'t be opened in the terminal');
+    if (this.connections.level(P, c) !== 'manage') throw new ChatError(403, 'forbidden', 'Only the office\'s owner can open the terminal');
+    if ([...this.runs.values()].some(r => r.sessionId === s.id && !r.done && !r.uncertain)) throw new ChatError(409, 'busy', 'Stop the running answer before opening this chat in the terminal');
+    await this.call(c, 'terminal', { agentKey: a.nativeId || a.key, sessionKey: s.key });
+    return { opened: true };
+  }
   /** Archives a chat on the provider (Hermes keeps it, out of its lists); here it leaves the list. */
   async archiveSession(P, agentId, sessionId, observed) {
     const { a, s } = this.need(P, agentId, sessionId);

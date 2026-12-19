@@ -19402,6 +19402,15 @@ function _friendlySessionLabel(meta) {
     return t || 'Current chat';
 }
 
+// The session label with when its last message was: "18/12 21:56 · Current chat".
+function _datedSessionLabel(meta, at) {
+    var label = _friendlySessionLabel(meta), d = new Date(Number(at) || 0);
+    if (!(Number(at) > 0) || isNaN(d.getTime())) return label;
+    var lang = window.VOI18n && window.VOI18n.language, p = { month: '2-digit', day: '2-digit' };
+    if (d.getFullYear() !== new Date().getFullYear()) p.year = '2-digit';
+    return d.toLocaleDateString(lang, p) + ' ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hour12: false }) + ' · ' + label;
+}
+
 function _chatMsgKey(msg) {
     if (!msg) return '';
     return [msg.id || msg.messageId || msg.commEventId || '', msg.epochMs || msg.ts || msg.time || '', msg.role || '', msg.runId || ''].join('|');
@@ -20206,7 +20215,7 @@ function drawChatBubbles() {
             var sessionColor = _readableTextOn(accent) === '#ffffff' ? (b.sessionMeta.liveMode ? '#d7ffe0' : 'rgba(255,255,255,0.9)') : 'rgba(20,20,20,0.8)';
             var sx = b.x + 8;
             if (b.sessionMeta.liveMode) { ctx.fillStyle = sessionColor; ctx.fillRect(sx, b.y + 20, 3, 3); sx += 6; }
-            _canvasText(_fitCanvasText(_friendlySessionLabel(b.sessionMeta), b.x + b.w - 32 - sx, 1), sx, b.y + 18, sessionColor, 1, 'left', 'top');
+            _canvasText(_fitCanvasText(_datedSessionLabel(b.sessionMeta, b.lastAt), b.x + b.w - 32 - sx, 1), sx, b.y + 18, sessionColor, 1, 'left', 'top');
         }
 
         // Live dot + project square (drawn over the bitmap when baking)
